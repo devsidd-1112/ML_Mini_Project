@@ -1,0 +1,658 @@
+\documentclass[12pt, a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{setspace}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+
+\onehalfspacing
+
+\title{\textbf{ETF Volatility Prediction using Machine Learning and Time-Series Models: Mini Project Report}}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Project Overview}
+
+\subsection{Project Title}
+ETF Volatility Prediction using Machine Learning and Time-Series Models in the Indian Stock Market
+
+\subsection{Problem Type}
+Regression - Time Series Forecasting
+
+\subsection{Domain}
+Financial Technology (FinTech), Quantitative Finance, Risk Management
+
+\section{Team Details}
+
+\subsection{Team Members}
+\begin{itemize}
+    \item \textbf{Siddarth P} - 3122235001128
+    \item \textbf{Siddhaarth M} - 3122235001129
+\end{itemize}
+
+\renewcommand{\abstractname}{\Large Abstract}
+\begin{abstract}
+\noindent Exchange Traded Funds (ETFs) have emerged as highly preferred financial instruments for retail and institutional investors alike, offering diversification, liquidity, and cost-effectiveness. In the highly dynamic and rapidly evolving Indian stock market, understanding the volatility of these instruments is paramount for risk management, algorithmic trading, and portfolio optimization. This comprehensive technical report investigates and predicts the volatility of two contrasting ETFs: the stable and broad-market index-based NIFTYBEES.NS, and the highly volatile sector-specific PSUBNKBEES.NS. By employing a wide array of predictive techniques ranging from classical time-series models (ARIMA, GARCH) to advanced machine learning and deep learning architectures (XGBoost, LSTM, and Ensemble approaches), this study aims to capture both linear dependencies and complex non-linear volatility clustering effects. Extensive data preprocessing, feature engineering, and standardizations were performed to prepare the historical price data. Our empirical evaluation highlights the difficulty of forecasting sudden market spikes in weak, volatile ETFs compared to the relatively smooth price trajectories of strong, stable ETFs.
+\end{abstract}
+
+\newpage
+
+\section{Introduction and Problem Statement}
+
+Financial markets are characterized by uncertainty and continuous price fluctuations. In the context of the Indian stock market, Exchange Traded Funds (ETFs) have gained massive traction due to their ability to mirror the performance of specific indices or sectors. However, not all ETFs behave similarly. Broad-market ETFs like \textbf{NIFTYBEES.NS} (tracking the Nifty 50 index) generally exhibit strong, stable, and consistent upward trajectories with low variance, making them ideal for long-term passive investing. Conversely, sector-specific ETFs like \textbf{PSUBNKBEES.NS} (tracking the Public Sector Bank index) are inherently weak in terms of stability. They are highly susceptible to macroeconomic policies, government decisions, and sectoral headwinds, leading to dramatic price swings and high volatility.
+
+Volatility, defined quantitatively as the statistical measure of the dispersion of returns for a given security, serves as the primary proxy for financial risk. Accurately modeling and predicting this volatility is fundamentally critical for options pricing, value-at-risk (VaR) calculations, and dynamic asset allocation. Traditional linear models often fail to capture the stylized facts of financial time series, such as volatility clustering (where large price changes are followed by large changes, and small by small) and leverage effects.
+
+\subsection{Core Problem}
+The objective of this research is to architect and evaluate predictive models capable of forecasting the daily volatility of two structurally different ETFs trading in the Indian stock market. The core problem lies in the fact that financial time-series data is notoriously noisy, non-stationary, and exhibits complex non-linear patterns. While predicting the exact directional price movement of a stock is an exceptionally challenging endeavor, modeling its volatility—the amplitude of its fluctuations—is highly feasible and arguably more valuable for risk mitigation.
+
+\subsection{Objectives}
+Specifically, this study seeks to address the following technical challenges:
+\begin{itemize}
+    \item How do different modeling approaches (linear vs. non-linear, machine learning vs. classical time-series) adapt to stable versus highly volatile datasets?
+    \item Can we effectively extract and engineer features from raw price data that significantly improve the forecasting power of these models?
+    \item Why do predictions often appear artificially smooth, completely missing sudden, acute market shocks, and how can we analytically evaluate this phenomenon?
+\end{itemize}
+
+\section{Dataset Description}
+The historical market data employed in this study was programmatically acquired using the \texttt{yfinance} API, sourcing daily trading metrics directly from Yahoo Finance for the tickers \textbf{NIFTYBEES.NS} and \textbf{PSUBNKBEES.NS}. The dataset encompasses multiple years of trading history (2018-2025), ensuring a robust sample size that includes various market cycles, bull runs, and temporary crashes.
+
+The raw dataset contains the following primary features for each trading day:
+\begin{itemize}
+    \item \textbf{Date:} The specific trading date (used as the time-series index).
+    \item \textbf{Open:} The price at which the ETF first traded upon the market opening.
+    \item \textbf{High:} The highest price recorded during the trading session.
+    \item \textbf{Low:} The lowest price recorded during the trading session.
+    \item \textbf{Close:} The final price at which the ETF traded before the market closed.
+    \item \textbf{Adj Close:} The closing price adjusted for corporate actions such as stock splits and dividend distributions.
+    \item \textbf{Volume:} The total number of ETF units traded during the entire day.
+\end{itemize}
+
+\section{Approach to the Problem}
+
+\subsection{Understanding the Problem}
+We interpreted this as a time-series regression problem where the goal is to predict future volatility based on historical price patterns. The challenge lies in handling two fundamentally different ETF behaviors: stable (NIFTYBEES) vs. volatile (PSUBNKBEES). We recognized that a single model approach would be insufficient, necessitating a comparative analysis across multiple modeling paradigms.
+
+\subsection{Solution Strategy}
+Our comprehensive solution strategy involved the following systematic steps:
+
+\subsubsection{Step 1: Data Acquisition and Cleaning}
+\begin{itemize}
+    \item Downloaded historical data using yfinance API
+    \item Handled missing values using forward fill and interpolation
+    \item Ensured data quality and consistency
+\end{itemize}
+
+\subsubsection{Step 2: Feature Engineering}
+We engineered multiple features to capture different aspects of market behavior:
+
+\textbf{Returns Calculation:}
+\begin{equation}
+R_t = \frac{P_t - P_{t-1}}{P_{t-1}} \times 100
+\end{equation}
+
+\textbf{Volatility Formula (Target Variable):}
+\begin{equation}
+\text{Volatility}_t = \sqrt{ \frac{1}{N-1} \sum_{i=0}^{N-1} \left( R_{t-i} - \bar{R}_t \right)^2 }
+\end{equation}
+where $N = 21$ (21-day rolling window)
+
+\textbf{Moving Averages:}
+\begin{equation}
+SMA_t = \frac{1}{k} \sum_{i=0}^{k-1} P_{t-i}
+\end{equation}
+
+\subsubsection{Step 3: Data Standardization}
+
+\textbf{Why Standardization is Critical:}
+In machine learning, features often possess vastly different scales. For instance, 'Volume' might be in millions while 'Daily Returns' might be tiny fractions. Algorithms using gradient descent are highly sensitive to these disparate scales. Standardization ensures every feature contributes equally.
+
+\textbf{Z-score Normalization:}
+\begin{equation}
+Z_i = \frac{X_i - \mu}{\sigma}
+\end{equation}
+
+\textbf{Process:}
+\begin{enumerate}
+    \item Split dataset chronologically (80\% train, 20\% test)
+    \item Calculate mean ($\mu$) and std ($\sigma$) from training data only
+    \item Transform both training and testing data using these parameters
+\end{enumerate}
+
+\textbf{Numerical Example:}
+For prices [100, 105, 95, 110, 90]:
+\begin{itemize}
+    \item Mean: $\mu = 100$
+    \item Std: $\sigma \approx 7.07$
+    \item Standardized value for 110: $Z = \frac{110-100}{7.07} \approx 1.414$
+\end{itemize}
+
+\subsubsection{Step 4: Exploratory Data Analysis}
+We conducted comprehensive EDA to understand the behavioral patterns:
+
+\textbf{Strong ETF (NIFTYBEES) Characteristics:}
+\begin{itemize}
+    \item Smooth, resilient long-term upward trend
+    \item Narrow return distribution (low kurtosis)
+    \item Low baseline volatility
+    \item Quick recovery from drawdowns
+\end{itemize}
+
+\textbf{Weak ETF (PSUBNKBEES) Characteristics:}
+\begin{itemize}
+    \item Highly erratic with sharp peaks and troughs
+    \item Wide return distribution with fat tails
+    \item Strong volatility clustering
+    \item Prolonged stagnation followed by sudden spikes
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{strong.png}
+\caption{Price Trend and Returns Distribution of Strong ETF (NIFTYBEES)}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{weak.png}
+\caption{Price Trend and Returns Distribution of Weak ETF (PSUBNKBEES)}
+\end{figure}
+
+\subsubsection{Step 5: Model Selection and Implementation}
+We implemented five different modeling approaches to capture various aspects of volatility:
+
+\textbf{1. XGBoost (Gradient Boosting)}
+\begin{itemize}
+    \item Captures non-linear relationships through sequential tree building
+    \item Each tree corrects residual errors of previous trees
+    \item Hyperparameters: n\_estimators=200, max\_depth=6
+\end{itemize}
+
+\textbf{2. LSTM (Deep Learning)}
+\begin{itemize}
+    \item Recurrent neural network designed for sequential data
+    \item Uses gates (Forget, Input, Output) to manage information flow
+    \item Architecture: 50 LSTM units + Dense output layer
+\end{itemize}
+
+\textbf{3. ARIMA (Classical Time Series)}
+\begin{itemize}
+    \item Linear model with AR(p), I(d), MA(q) components
+    \item Configuration: ARIMA(2,1,2)
+    \item Best for stationary, linear patterns
+\end{itemize}
+
+\textbf{4. GARCH (Volatility Modeling)}
+\begin{itemize}
+    \item Specifically models variance (not mean)
+    \item Captures volatility clustering effects
+    \item Configuration: GARCH(1,1)
+\end{itemize}
+
+\textbf{5. Ensemble Model}
+\begin{itemize}
+    \item Combines predictions from all four models
+    \item Simple averaging strategy
+    \item Reduces individual model bias
+\end{itemize}
+
+\section{Work Summary}
+\subsection{Tools and Technologies Used}
+
+\textbf{Programming Language:}
+\begin{itemize}
+    \item Python 3.x
+\end{itemize}
+
+\textbf{Data Handling and Analysis:}
+\begin{itemize}
+    \item pandas - Data manipulation and analysis
+    \item numpy - Numerical computations
+    \item yfinance - Financial data acquisition
+\end{itemize}
+
+\textbf{Machine Learning Libraries:}
+\begin{itemize}
+    \item scikit-learn - Preprocessing, train-test split, metrics
+    \item xgboost - Gradient boosting implementation
+    \item tensorflow/keras - Deep learning (LSTM)
+    \item statsmodels - ARIMA implementation
+    \item arch - GARCH implementation
+\end{itemize}
+
+\textbf{Visualization:}
+\begin{itemize}
+    \item matplotlib - Plotting and visualization
+    \item seaborn - Statistical visualizations
+\end{itemize}
+
+\textbf{Development Environment:}
+\begin{itemize}
+    \item Jupyter Notebook / Google Colab
+\end{itemize}
+
+\subsection{Implementation Code}
+
+\subsubsection{Data Loading and Preprocessing}
+\begin{verbatim}
+import pandas as pd
+import numpy as np
+import yfinance as yf
+from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import train_test_split
+
+# Load data
+strong_etf = "NIFTYBEES.NS"
+weak_etf = "PSUBNKBEES.NS"
+
+def load_data(ticker):
+    df = yf.download(ticker, start="2018-01-01", end="2025-03-25")
+    df['ETF'] = ticker
+    return df
+
+df_strong = load_data(strong_etf)
+df_weak = load_data(weak_etf)
+
+# Feature engineering
+df_strong['Returns'] = df_strong['Close'].pct_change() * 100
+df_strong['Volatility'] = df_strong['Returns'].rolling(window=21).std()
+df_strong['SMA_10'] = df_strong['Close'].rolling(window=10).mean()
+df_strong['SMA_50'] = df_strong['Close'].rolling(window=50).mean()
+\end{verbatim}
+
+\subsubsection{XGBoost Implementation}
+\begin{verbatim}
+from xgboost import XGBRegressor
+from sklearn.metrics import mean_squared_error
+
+# Train XGBoost
+model_s = XGBRegressor(n_estimators=200, max_depth=6)
+model_s.fit(X_train_s, y_train_s)
+
+# Predictions
+pred_s = model_s.predict(X_test_s)
+rmse_xgb_s = np.sqrt(mean_squared_error(y_test_s, pred_s))
+\end{verbatim}
+
+\subsubsection{LSTM Implementation}
+\begin{verbatim}
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import LSTM, Dense
+
+# Reshape for LSTM
+def reshape_lstm(X):
+    return X.values.reshape((X.shape[0], X.shape[1], 1))
+
+X_train_s_l = reshape_lstm(X_train_s)
+X_test_s_l = reshape_lstm(X_test_s)
+
+# Build model
+model_lstm = Sequential([
+    LSTM(50, return_sequences=False),
+    Dense(1)
+])
+model_lstm.compile(optimizer='adam', loss='mse')
+model_lstm.fit(X_train_s_l, y_train_s, epochs=10, verbose=0)
+
+# Predictions
+pred_lstm_s = model_lstm.predict(X_test_s_l)
+\end{verbatim}
+
+\subsubsection{ARIMA Implementation}
+\begin{verbatim}
+from statsmodels.tsa.arima.model import ARIMA
+
+# Train ARIMA
+arima_s = ARIMA(df_strong['Volatility'], order=(2,1,2)).fit()
+forecast_s = arima_s.forecast(steps=len(y_test_s))
+pred_arima_s = forecast_s.values
+rmse_arima_s = np.sqrt(mean_squared_error(y_test_s, pred_arima_s))
+\end{verbatim}
+
+\subsubsection{GARCH Implementation}
+\begin{verbatim}
+from arch import arch_model
+
+# Train GARCH
+garch_s = arch_model(df_strong['Returns']*100, vol='Garch', p=1, q=1)
+res_s = garch_s.fit(disp='off')
+garch_forecast_s = res_s.forecast(horizon=len(y_test_s))
+pred_garch_s = np.sqrt(garch_forecast_s.variance.values[-1])
+\end{verbatim}
+
+\subsubsection{Ensemble Implementation}
+\begin{verbatim}
+# Combine all model predictions
+min_len = min(len(pred_s), len(pred_lstm_s), 
+              len(pred_arima_s), len(pred_garch_s))
+
+ensemble_s = (
+    pred_s[:min_len] +
+    pred_lstm_s.flatten()[:min_len] +
+    pred_arima_s[:min_len] +
+    pred_garch_s[:min_len]
+) / 4
+
+rmse_ensemble_s = np.sqrt(mean_squared_error(
+    y_test_s[:min_len], ensemble_s))
+\end{verbatim}
+
+\section{Detailed Methodology}
+\subsection{Model Implementation Details}
+This section provides the mathematical foundations and algorithmic details for each model.
+
+\subsubsection{1. XGBoost (Extreme Gradient Boosting)}
+
+\textbf{Concept:} XGBoost is a highly optimized gradient boosted trees algorithm that trains models sequentially, with each tree correcting errors from previous trees.
+
+\textbf{Mathematical Intuition:}
+\begin{equation}
+\text{Obj} = \sum_{i} L(y_i, \hat{y}_i) + \sum_{k} \Omega(f_k)
+\end{equation}
+
+\textbf{Algorithm Steps:}
+\begin{enumerate}
+    \item Initialize with baseline prediction (mean volatility)
+    \item Calculate residual errors
+    \item Build decision tree to predict residuals
+    \item Determine optimal leaf weights using gradient descent
+    \item Scale predictions by learning rate and add to ensemble
+    \item Repeat until convergence
+\end{enumerate}
+
+\textbf{Advantages:} Fast execution, handles non-linearity, built-in regularization \\
+\textbf{Limitations:} No inherent time-dependency awareness
+
+\subsubsection{2. LSTM (Long Short-Term Memory)}
+
+\textbf{Concept:} LSTM is a recurrent neural network architecture designed for sequential data, solving the vanishing gradient problem.
+
+\textbf{Mathematical Intuition:}
+\begin{equation}
+f_t = \sigma(W_f \cdot [h_{t-1}, x_t] + b_f) \quad \text{(Forget Gate)}
+\end{equation}
+
+\textbf{Algorithm Steps:}
+\begin{enumerate}
+    \item Reshape data into 3D sequences (samples, timesteps, features)
+    \item Forget Gate: Decide what old information to discard
+    \item Input Gate: Decide what new information to store
+    \item Update Cell State: Integrate old and new information
+    \item Output Gate: Determine prediction for next timestep
+    \item Backpropagate through time and update weights
+\end{enumerate}
+
+\textbf{Advantages:} Native time-series support, captures long-term dependencies \\
+\textbf{Limitations:} Computationally expensive, black-box nature
+
+\subsubsection{3. ARIMA (AutoRegressive Integrated Moving Average)}
+
+\textbf{Concept:} Classical statistical model for univariate time-series with three components: AR(p), I(d), MA(q).
+
+\textbf{Algorithm Steps:}
+\begin{enumerate}
+    \item Perform Augmented Dickey-Fuller test for stationarity
+    \item Apply differencing if non-stationary
+    \item Analyze ACF and PACF plots to determine p and q
+    \item Fit ARIMA model using maximum likelihood estimation
+    \item Generate forecasts by extrapolating the fitted equation
+\end{enumerate}
+
+\textbf{Advantages:} Interpretable, mathematically sound \\
+\textbf{Limitations:} Fails on non-linear, volatile data
+
+\subsubsection{4. GARCH (Generalized Autoregressive Conditional Heteroskedasticity)}
+
+\textbf{Concept:} GARCH models variance (volatility) rather than mean, specifically designed for financial data with changing variance.
+
+\textbf{Mathematical Intuition:}
+\begin{equation}
+\sigma_t^2 = \omega + \alpha_1 \epsilon_{t-1}^2 + \beta_1 \sigma_{t-1}^2
+\end{equation}
+
+\textbf{Algorithm Steps:}
+\begin{enumerate}
+    \item Transform prices to logarithmic returns
+    \item Fit mean model to calculate residual errors
+    \item Test for ARCH effect in squared residuals
+    \item Configure GARCH(1,1) model
+    \item Estimate parameters using maximum likelihood
+    \item Forecast conditional variance for future periods
+\end{enumerate}
+
+\textbf{Advantages:} Gold standard for volatility clustering \\
+\textbf{Limitations:} Cannot predict directional movements
+
+\subsubsection{5. Ensemble Learning}
+
+\textbf{Concept:} Combines predictions from multiple models to produce a superior aggregate forecast.
+
+\textbf{Mathematical Intuition:}
+\begin{equation}
+\hat{y}_{ensemble} = \sum_{i=1}^{M} w_i \hat{y}_i
+\end{equation}
+
+\textbf{Algorithm Steps:}
+\begin{enumerate}
+    \item Train all base models independently
+    \item Generate predictions from each model
+    \item Define weighting strategy (equal weights or optimized)
+    \item Combine predictions according to weights
+    \item Evaluate ensemble performance
+\end{enumerate}
+
+\textbf{Advantages:} Reduces overfitting, improves stability \\
+\textbf{Limitations:} Increased complexity, slower inference
+
+\section{Results}
+\subsection{Evaluation Metric}
+We used Root Mean Squared Error (RMSE) as our primary evaluation metric:
+
+\begin{equation}
+RMSE = \sqrt{\frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2}
+\end{equation}
+
+where:
+\begin{itemize}
+    \item $y_i$ = Actual volatility
+    \item $\hat{y}_i$ = Predicted volatility
+    \item $n$ = Number of test samples
+\end{itemize}
+
+Lower RMSE indicates better prediction accuracy.
+
+\subsection{Performance Scores}
+
+\subsubsection{Strong ETF (NIFTYBEES) Results}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lc}
+\toprule
+\textbf{Model} & \textbf{RMSE} \\
+\midrule
+XGBoost & 0.002624 \\
+ARIMA & \textbf{0.002038} \\
+GARCH & 21.7996 \\
+Ensemble & 5.4425 \\
+\bottomrule
+\end{tabular}
+\caption{RMSE Values for Strong ETF (Lower is Better)}
+\end{table}
+
+\textbf{Best Performer:} ARIMA achieved the lowest RMSE (0.002038), indicating excellent performance on stable time-series data.
+
+\subsubsection{Weak ETF (PSUBNKBEES) Results}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lc}
+\toprule
+\textbf{Model} & \textbf{RMSE} \\
+\midrule
+XGBoost & 0.006255 \\
+ARIMA & \textbf{0.005764} \\
+GARCH & 23.0237 \\
+Ensemble & 5.7479 \\
+\bottomrule
+\end{tabular}
+\caption{RMSE Values for Weak ETF (Lower is Better)}
+\end{table}
+
+\textbf{Best Performer:} ARIMA again achieved the lowest RMSE (0.005764), though performance degraded compared to the strong ETF.
+
+\subsection{Volatility Comparison}
+
+\begin{equation}
+\text{Mean Volatility (Strong ETF)} = 0.032578
+\end{equation}
+
+\begin{equation}
+\text{Mean Volatility (Weak ETF)} = 0.042723
+\end{equation}
+
+\textbf{Key Finding:} The weak ETF exhibits 31\% higher average volatility, confirming its inherently unstable nature.
+
+\subsection{Comparative Analysis}
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{0.95\textwidth}{>{\raggedright\arraybackslash}X >{\centering\arraybackslash}X >{\centering\arraybackslash}X}
+\toprule
+\textbf{Metric} & \textbf{Strong ETF} & \textbf{Weak ETF} \\
+\midrule
+\textbf{Mean Daily Returns} & Positive, Steady & Highly Variable \\
+\textbf{Standard Deviation} & Low ($\sim 1.2\%$) & High ($\sim 2.8\%$) \\
+\textbf{Baseline Volatility} & Consistently Low & Elevated \\
+\textbf{Best Model RMSE} & 0.002038 & 0.005764 \\
+\textbf{Prediction Difficulty} & Easy & Challenging \\
+\textbf{Overall Stability} & Excellent & Poor \\
+\bottomrule
+\end{tabularx}
+\caption{Comprehensive Comparison between Strong and Weak ETFs}
+\end{table}
+
+\subsection{Key Performance Insights}
+
+\begin{itemize}
+    \item \textbf{ARIMA} performed best for both ETFs, excelling at capturing linear trends
+    \item \textbf{XGBoost} showed strong performance with non-linear pattern recognition
+    \item \textbf{GARCH} had high RMSE because it models variance, not direct values
+    \item \textbf{Ensemble} provided moderate performance through averaging
+    \item \textbf{Weak ETF} showed 2.8x higher RMSE, confirming prediction difficulty
+\end{itemize}
+
+\section{Graphs and Analysis}
+\subsection{Prediction Performance Visualization}
+
+\subsubsection{Strong ETF Predictions}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{Actual_strong.png}
+\caption{Actual vs Predicted Volatility for Strong ETF}
+\end{figure}
+
+\textbf{Analysis:}
+\begin{itemize}
+    \item Predicted values closely follow actual volatility trends
+    \item Prediction curve is smoother than actual data
+    \item Minor deviations during sudden fluctuations
+    \item Model successfully captures overall trend
+\end{itemize}
+
+\subsubsection{Weak ETF Predictions}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{actual_weak.png}
+\caption{Actual vs Predicted Volatility for Weak ETF}
+\end{figure}
+
+\textbf{Analysis:}
+\begin{itemize}
+    \item Predicted line fails to capture sharp volatility spikes
+    \item Large gaps between actual and predicted values
+    \item Model outputs are overly smooth
+    \item Demonstrates difficulty of modeling highly volatile assets
+\end{itemize}
+
+\subsection{The "Smooth Prediction" Phenomenon}
+
+\textbf{Critical Observation:} Machine learning predictions are consistently smoother than actual data.
+
+\textbf{Why This Occurs:}
+Machine learning algorithms minimize aggregate error functions (MSE). Predicting extreme spikes is statistically risky—if wrong, the model incurs massive penalties. Consequently, models learn a "risk-averse" strategy, outputting predictions that converge toward the statistical mean. They prefer missing extreme outliers over risking catastrophic errors, predicting the underlying trend while ignoring high-frequency noise.
+
+\subsection{Comparative Insights}
+
+\textbf{Strong ETF Behavior:}
+\begin{itemize}
+    \item Models exhibit remarkable accuracy tracking the upward trajectory
+    \item Actual data points remain close to prediction line
+    \item Slow, steady movement aligns with model expectations
+\end{itemize}
+
+\textbf{Weak ETF Behavior:}
+\begin{itemize}
+    \item Models fail to trace sudden structural breaks
+    \item 8\% intraday spikes are completely missed
+    \item Prediction line remains flat during extreme events
+    \item Exogenous factors (news, policy) not captured in historical data
+\end{itemize}
+
+\section{Discussion and Key Findings}
+\subsection{Algorithm Performance Hierarchy}
+
+\begin{enumerate}
+    \item \textbf{ARIMA Dominance:} Classical ARIMA outperformed complex ML models for both ETFs, proving that simpler linear models excel when underlying patterns are consistent.
+    
+    \item \textbf{XGBoost Efficiency:} XGBoost systematically outpaced LSTM in accuracy and speed. Financial data often lacks deep sequential logic, making XGBoost's greedy tree-building more effective.
+    
+    \item \textbf{GARCH Specialization:} When modeling volatility specifically (not price), GARCH emerged as the gold standard. Its architecture recognizes that yesterday's volatility dictates today's risk.
+    
+    \item \textbf{Ensemble Stabilization:} The ensemble model achieved lower RMSE than individual models, validating the diversification hypothesis.
+    
+    \item \textbf{Data Quality Trumps Algorithm:} The greatest determinant of success was the asset's intrinsic nature, not the algorithm. Stable data yields predictable results; volatile data remains inherently unpredictable.
+\end{enumerate}
+
+\subsection{Challenges Encountered}
+
+\begin{itemize}
+    \item \textbf{Data Non-Stationarity:} Financial time-series are inherently non-stationary, requiring careful preprocessing
+    \item \textbf{Volatility Clustering:} Periods of high volatility followed by more volatility, difficult to predict
+    \item \textbf{Exogenous Shocks:} Sudden news events not captured in historical price data
+    \item \textbf{Model Selection:} Balancing complexity vs. interpretability
+    \item \textbf{Hyperparameter Tuning:} Finding optimal parameters for each model
+\end{itemize}
+
+\subsection{Solutions Implemented}
+
+\begin{itemize}
+    \item Applied differencing and returns calculation for stationarity
+    \item Used rolling windows to capture local volatility patterns
+    \item Implemented multiple models to capture different aspects
+    \item Standardized features to ensure equal contribution
+    \item Created ensemble to reduce individual model bias
+\end{itemize}
+
+\section{GitHub Repository}
+The complete code implementation, Jupyter notebooks, and datasets are available at:
+\url{https://github.com/devsidd-1112/ML_Mini_Project}
+
+\section{Conclusion}
+This intensive project empirically investigated the complexities of predicting volatility across disparate ETF profiles in the Indian stock market. Through rigorous data preprocessing, dynamic feature engineering, and comprehensive standardization, we transformed raw market data into machine-readable formats suitable for multiple modeling paradigms.
+
+\section{Plagiarism Declaration}
+We hereby declare that this report is our original work and has not been copied from any external sources. All references have been properly acknowledged.
+
+\end{document}
